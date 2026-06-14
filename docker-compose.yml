@@ -1,0 +1,48 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: carla
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d carla"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    # Exposed for local debugging; the backend reaches it over the internal network.
+    ports:
+      - "5432:5432"
+
+  backend:
+    build:
+      context: ./BE
+      dockerfile: docker/Dockerfile
+    environment:
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_USER: postgres
+      DB_PASS: password
+      DB_NAME: carla
+      DB_MIGRATION_PATH: file://app/db/migrations
+      DB_SEED_PATH: app/db/case_order_data.csv
+      HTTP_PORT: "8081"
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8081:8081"
+
+  frontend:
+    build:
+      context: ./FE
+      dockerfile: docker/Dockerfile
+    depends_on:
+      - backend
+    ports:
+      - "8080:80"
+
+volumes:
+  db-data:
